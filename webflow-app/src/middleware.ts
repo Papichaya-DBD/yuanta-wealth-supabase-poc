@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { isCacheable, servePageFromCache } from "@/lib/page-cache";
 
 // Content-Security-Policy with a fresh nonce per request (SecurityScorecard
 // findings 2026-11-03: "CSP Missing" and "CSP Contains Broad Directives").
@@ -76,20 +77,30 @@ const SITE_HOST = "wealth.yuanta.co.th";
 
 // Same headers next.config.ts sets on Next's responses; they aren't applied to
 // responses created in middleware.
-const SECURITY_HEADERS: Record<string, string> = {
+const BASE_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "X-Frame-Options": "SAMEORIGIN",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+};
+// For our small static responses (robots.txt, 404, report page for bots).
+const SECURITY_HEADERS: Record<string, string> = {
+  ...BASE_HEADERS,
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'",
 };
+// For full pages served from the KV page cache: the page CSP for that response's nonce.
+const pageHeaders = (nonce: string) => ({ ...BASE_HEADERS, "Content-Security-Policy": buildCsp(nonce) });
 
-// Every page route is "/" or starts with "/wealth-" (legacy short paths like
-// /why-us are 301'd by next.config.ts redirects, which run before middleware).
-function isSitePath(path: string) {
-  return path === "/" || path.startsWith("/wealth-") || path.startsWith("/_next/") || path === "/icon.png";
-}
+// Every route this app serves. Anything else is answered with a 404 here instead
+// of booting Next to render one. A new page route must be added here or it will
+// 404. Legacy short paths (/why-us, preview URLs, ...) are 301'd by next.config.ts
+// redirects, which run before middleware.
+const SITE_PATH =
+  /^\/$|^\/wealth-(contactus|editions|insights|privilegesandevents|whyus|single-events|weekly-report|monthly-report|single-weekly-(hotissue|asset-performance|buy-list|market-calendar)|single-monthly-(hotissue|asset-class-outlook|asset-performance|buy-list|market-calendar|market-outlook))(\/|$)|^\/(icon\.png|sitemap\.xml)$/;
+// Files in public/. Workers Assets serves the ones that exist before the worker
+// runs; these just pass through untouched (no CSP needed), as before.
+const STATIC_PATH = /^\/(vendor|fonts|images)\//;
 
 // Crawlable only on the real domain; any other host (e.g. the *.webflow.io staging
 // URL) tells crawlers to stay out so staging never gets indexed.
@@ -114,7 +125,7 @@ const REPORT_BOT_HTML = `<!doctype html><html lang="th"><head><meta charset="utf
 
 const NOT_FOUND_HTML = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ไม่พบหน้านี้ | Yuanta Wealth Management</title></head><body style="font-family:sans-serif;text-align:center;padding:80px 16px;color:#333"><h1 style="font-size:24px">ไม่พบหน้าที่คุณต้องการ</h1><p><a href="/" style="color:#ff6600">กลับหน้าแรก</a></p></body></html>`;
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
   if (path === "/robots.txt") {
     return new NextResponse(robotsTxt(request.headers.get("host") || ""), {
@@ -123,7 +134,8 @@ export function middleware(request: NextRequest) {
   }
   // Bot probes (/wp-login.php, /.env, /favicon.ico, ...) would otherwise boot Next
   // just to render its 404.
-  if (!isSitePath(path)) {
+  if (STATIC_PATH.test(path) || path === "/sitemap.xml") return NextResponse.next();
+  if (!SITE_PATH.test(path)) {
     return new NextResponse(NOT_FOUND_HTML, {
       status: 404,
       headers: { ...SECURITY_HEADERS, "Content-Type": "text/html; charset=utf-8" },
@@ -137,6 +149,12 @@ export function middleware(request: NextRequest) {
         "X-Robots-Tag": "noindex, nofollow",
       },
     });
+  }
+
+  // Public pages come from the KV page cache (src/lib/page-cache.ts).
+  if (isCacheable(request, path)) {
+    const cached = await servePageFromCache(request, (p) => event.waitUntil(p), pageHeaders);
+    if (cached) return cached;
   }
 
   const nonce = btoa(crypto.randomUUID());
@@ -154,9 +172,9 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Pages only (static files and Next's own assets don't need a CSP), plus
-      // robots.txt and unknown paths, which are answered above.
-      source: "/((?!_next/static|_next/image|vendor/|fonts/|images/|sitemap.xml).*)",
+      // Everything except Next's own build files, so robots.txt, unknown paths
+      // and the page cache are all handled above. Prefetches go straight to Next.
+      source: "/((?!_next/).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

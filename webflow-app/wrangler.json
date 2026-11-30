@@ -8,6 +8,7 @@
     "binding": "ASSETS",
     "directory": ".open-next/assets"
   },
+  "kv_namespaces": [{ "binding": "PAGE_CACHE" }],
   "observability": {
     "enabled": true
   }
