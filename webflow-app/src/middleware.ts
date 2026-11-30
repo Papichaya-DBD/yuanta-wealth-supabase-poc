@@ -152,9 +152,11 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   }
 
   // Public pages come from the KV page cache (src/lib/page-cache.ts).
+  let cacheState: string | null = null;
   if (isCacheable(request, path)) {
     const cached = await servePageFromCache(request, (p) => event.waitUntil(p), pageHeaders);
-    if (cached) return cached;
+    if (cached instanceof Response) return cached;
+    cacheState = cached;
   }
 
   const nonce = btoa(crypto.randomUUID());
@@ -166,6 +168,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
+  if (cacheState) response.headers.set("x-lp-cache", cacheState);
   return response;
 }
 

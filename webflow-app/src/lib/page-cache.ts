@@ -25,6 +25,9 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 //   cached HTML is the page shell, title and meta.
 // - Only queries the pages actually read (plus UTM) are cached, so random
 //   query strings can't burn the KV write quota (10K/day on the free tier).
+// - On a miss the visitor gets a normal render right away and the page is
+//   fetched and stored in the background. (On Webflow the self-fetch for a
+//   page often hung until the 8 s timeout when it was awaited, 2026-11-30.)
 // - If KV fails, the request just renders normally.
 
 const FRESH_MS = 60_000;
@@ -73,8 +76,7 @@ function renderUrl(req: Request): URL {
   return url;
 }
 
-// Give up well before Webflow's 20 s request timeout, so a stuck render falls
-// back to a normal render instead of a 504.
+// A background render that hangs is dropped (waitUntil allows ~30 s).
 const RENDER_TIMEOUT_MS = 8_000;
 
 async function render(url: URL): Promise<Response> {
@@ -108,29 +110,29 @@ function htmlResponse(html: string, oldNonce: string, state: string, pageHeaders
   });
 }
 
-type Stored = { html: string; nonce: string } | null;
-
 // Renders url and stores it if it is a plain 200 HTML page with a nonce CSP.
-async function renderAndStore(store: KVNamespace, key: string, url: URL): Promise<{ res: Response; stored: Stored }> {
+// Redirects, 404s and pages that set cookies of ours are not kept.
+async function renderAndStore(store: KVNamespace, key: string, url: URL): Promise<void> {
   const res = await render(url);
   const type = res.headers.get("content-type") || "";
   const nonce = nonceOf(res);
-  if (res.status !== 200 || !type.startsWith("text/html") || setsOwnCookie(res) || !nonce) return { res, stored: null };
+  if (res.status !== 200 || !type.startsWith("text/html") || setsOwnCookie(res) || !nonce) return;
   const html = await res.text();
-  if (!html.includes(nonce)) return { res: new Response(html, res), stored: null };
+  if (!html.includes(nonce)) return;
   try {
     await store.put(key, html, { expirationTtl: KEEP_SECONDS, metadata: { t: Date.now(), n: nonce } satisfies Meta });
   } catch {
-    // KV write limit or outage: the page was still rendered, just not kept.
+    // KV write limit or outage: the page just isn't kept.
   }
-  return { res, stored: { html, nonce } };
 }
 
+// A Response to send, "MISS" (render normally; the page is being stored in the
+// background), or null (not cached: render normally).
 export async function servePageFromCache(
   req: Request,
   waitUntil: (p: Promise<unknown>) => void,
   pageHeaders: PageHeaders
-): Promise<Response | null> {
+): Promise<Response | "MISS" | null> {
   let store: KVNamespace | undefined;
   let key: string;
   const url = renderUrl(req);
@@ -149,22 +151,6 @@ export async function servePageFromCache(
   } catch {
     return null; // KV trouble: render normally
   }
-  try {
-    const { res, stored } = await renderAndStore(store, key, url);
-    if (stored) return htmlResponse(stored.html, stored.nonce, "MISS", pageHeaders);
-    // Redirects, 404s and pages that set cookies: pass the render through. Its
-    // headers already carry its own CSP (matching its nonce) and next.config's
-    // security headers.
-    const headers = new Headers(res.headers);
-    // fetch already decoded the body, so its encoding/length no longer apply.
-    headers.delete("content-encoding");
-    headers.delete("content-length");
-    headers.set("x-lp-cache", "BYPASS");
-    // Next rejects a relative Location in a middleware response.
-    const loc = res.headers.get("location");
-    if (loc) headers.set("location", new URL(loc, url).toString());
-    return new Response(res.body, { status: res.status, headers });
-  } catch {
-    return null;
-  }
+  waitUntil(renderAndStore(store, key, url).catch(() => {}));
+  return "MISS";
 }
