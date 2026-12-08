@@ -23,8 +23,10 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 // - No admin here (the data team writes Supabase directly), so freshness is
 //   time-based only. Article content is fetched by the browser anyway; the
 //   cached HTML is the page shell, title and meta.
-// - Only queries the pages actually read (plus UTM) are cached, so random
-//   query strings can't burn the KV write quota (10K/day on the free tier).
+// - The server never reads the query string (pages read location.search in
+//   the browser), so only the params some page reads are part of the key and
+//   any other (utm_*, click ids, random bot params) shares the plain page's
+//   copy. Random query strings can't burn the KV write quota (10K/day free).
 // - On a miss the visitor gets a normal render right away and the page is
 //   fetched and stored in the background. (On Webflow the self-fetch for a
 //   page often hung until the 8 s timeout when it was awaited, 2026-11-30.)
@@ -44,10 +46,9 @@ export const RENDER_HEADER = "x-lp-render";
 // (they only redirect to a PDF; bots get a static page from middleware).
 const CACHEABLE_PATH =
   /^\/$|^\/wealth-(editions|insights|privilegesandevents|whyus|single-events|single-(weekly|monthly)-[a-z-]+)(\/|$)/;
-const CLICK_IDS = new Set(["fbclid", "gclid", "gbraid", "wbraid", "dclid", "msclkid", "ttclid", "twclid", "li_fat_id", "_gl"]);
-// Query params some page reads (location.search), plus UTM.
+// Query params some page reads (location.search). Kept in the key only to be
+// safe; every other param is left out of it.
 const PAGE_PARAMS = new Set(["week", "path", "slug", "page", "id"]);
-const isKeptParam = (k: string) => PAGE_PARAMS.has(k) || k.startsWith("utm_");
 
 type Meta = { t: number; n: string };
 
@@ -57,24 +58,28 @@ async function kv(): Promise<KVNamespace | undefined> {
 }
 
 export function isCacheable(req: Request, path: string): boolean {
-  if (req.method !== "GET") return false;
+  // HEAD (link checkers, bots) gets the cached page's headers without a body.
+  if (req.method !== "GET" && req.method !== "HEAD") return false;
   if (!CACHEABLE_PATH.test(path)) return false;
   if (req.headers.get(RENDER_HEADER)) return false;
   // Only full page loads. Next's client-side navigation/prefetch fetches an
-  // RSC payload instead of HTML, and Next strips its RSC header and _rsc
-  // query before middleware sees them -- but those fetches never send
-  // Accept: text/html, while every browser page load does.
-  if (!(req.headers.get("accept") || "").includes("text/html")) return false;
-  for (const k of new URL(req.url).searchParams.keys()) {
-    if (!isKeptParam(k) && !CLICK_IDS.has(k)) return false;
-  }
-  return true;
+  // RSC payload instead of HTML (this site has no client navigation, but just
+  // in case). Next strips its RSC header and _rsc query before middleware, so:
+  // - a browser says what it is fetching: anything but a document is skipped;
+  if (req.headers.get("rsc") || req.headers.get("next-router-state-tree")) return false;
+  const dest = req.headers.get("sec-fetch-dest");
+  if (dest && dest !== "document") return false;
+  // - scripts and crawlers often send no Accept or */*; they get the page as
+  //   HTML anyway, so serve it from the cache too (the 2026-11-27 burst of
+  //   ~7k requests rendered every one). An explicit other type is skipped.
+  const accept = req.headers.get("accept") || "*/*";
+  return accept.includes("text/html") || accept.includes("*/*");
 }
 
-// The URL we render and cache: same page, without the per-click ad ids.
+// The URL we render and cache: same page, only the params some page reads.
 function renderUrl(req: Request): URL {
   const url = new URL(req.url);
-  for (const k of [...url.searchParams.keys()]) if (CLICK_IDS.has(k)) url.searchParams.delete(k);
+  for (const k of [...url.searchParams.keys()]) if (!PAGE_PARAMS.has(k)) url.searchParams.delete(k);
   url.searchParams.sort();
   return url;
 }
@@ -105,9 +110,9 @@ function nonceOf(res: Response): string | null {
 
 export type PageHeaders = (nonce: string) => Record<string, string>;
 
-function htmlResponse(html: string, oldNonce: string, state: string, pageHeaders: PageHeaders) {
+function htmlResponse(html: string, oldNonce: string, state: string, pageHeaders: PageHeaders, head: boolean) {
   const nonce = btoa(crypto.randomUUID());
-  return new Response(html.split(oldNonce).join(nonce), {
+  return new Response(head ? null : html.split(oldNonce).join(nonce), {
     status: 200,
     headers: { ...pageHeaders(nonce), "Content-Type": "text/html; charset=utf-8", "x-lp-cache": state },
   });
@@ -149,7 +154,7 @@ export async function servePageFromCache(
     if (hit.value !== null && hit.metadata?.n) {
       const fresh = Date.now() - hit.metadata.t < FRESH_MS;
       if (!fresh) waitUntil(renderAndStore(store, key, url).catch(() => {}));
-      return htmlResponse(hit.value, hit.metadata.n, fresh ? "HIT" : "STALE", pageHeaders);
+      return htmlResponse(hit.value, hit.metadata.n, fresh ? "HIT" : "STALE", pageHeaders, req.method === "HEAD");
     }
   } catch {
     return null; // KV trouble: render normally
