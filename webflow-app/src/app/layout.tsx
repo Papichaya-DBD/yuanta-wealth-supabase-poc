@@ -24,7 +24,9 @@ export default async function RootLayout({
 }>) {
   // Per-request CSP nonce from src/middleware.ts. Reading headers() also makes every
   // page render per request, which nonces require (a prerendered page has none).
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const h = await headers();
+  const nonce = h.get("x-nonce") ?? undefined;
+  const isSiteHost = h.get("host") === ANALYTICS_HOST;
   return (
     <html lang="th">
       <head>
@@ -78,6 +80,17 @@ export default async function RootLayout({
         `}</Script>
       </head>
       <body>
+        {/* GTM for visitors without JavaScript; real domain only, like the script above. */}
+        {isSiteHost && (
+          <noscript>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+              height="0"
+              width="0"
+              style={{ display: "none", visibility: "hidden" }}
+            />
+          </noscript>
+        )}
         <DelegatedHandlers />
         {children}
       </body>
