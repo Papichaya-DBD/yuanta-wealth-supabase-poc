@@ -30,7 +30,10 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 //   page often hung until the 8 s timeout when it was awaited, 2026-11-30.)
 // - If KV fails, the request just renders normally.
 
-const FRESH_MS = 60_000;
+// Cached HTML is the page shell, title and meta (articles load in the browser),
+// so it can stay fresh much longer than the data. 60 s meant most visits on
+// this low-traffic site still re-rendered in the background (2026-12-08 usage).
+const FRESH_MS = 15 * 60_000;
 const KEEP_SECONDS = 24 * 60 * 60; // a copy older than this is gone
 const GEN_KEY = "page-cache-gen";
 const BUILD = process.env.PAGE_CACHE_BUILD || "dev";
