@@ -1,5 +1,5 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { isCacheable, servePageFromCache } from "@/lib/page-cache";
+import { isCacheable, RENDER_HEADER, servePageFromCache } from "@/lib/page-cache";
 
 // Content-Security-Policy with a fresh nonce per request (SecurityScorecard
 // findings 2026-11-03: "CSP Missing" and "CSP Contains Broad Directives").
@@ -125,8 +125,21 @@ const REPORT_BOT_HTML = `<!doctype html><html lang="th"><head><meta charset="utf
 
 const NOT_FOUND_HTML = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ไม่พบหน้านี้ | Yuanta Wealth Management</title></head><body style="font-family:sans-serif;text-align:center;padding:80px 16px;color:#333"><h1 style="font-size:24px">ไม่พบหน้าที่คุณต้องการ</h1><p><a href="/" style="color:#ff6600">กลับหน้าแรก</a></p></body></html>`;
 
+// One line per request that didn't come from a browser (browsers always send
+// Sec-Fetch-Dest), to Webflow's Runtime logs (kept 24 h). Webflow has no
+// request log, and a non-JS client sent 79k requests on 2026-12-08 that we
+// couldn't identify. Search the logs for "[nb]".
+function logNonBrowser(request: NextRequest, path: string) {
+  const h = request.headers;
+  if (h.get("sec-fetch-dest") || h.get(RENDER_HEADER) || STATIC_PATH.test(path)) return;
+  const ip = h.get("cf-connecting-ip") || h.get("x-real-ip") || "-";
+  const ua = (h.get("user-agent") || "-").slice(0, 160);
+  console.log(`[nb] ${request.method} ${path}${request.nextUrl.search.slice(0, 80)} ip=${ip} ua=${ua} accept=${(h.get("accept") || "-").slice(0, 40)}`);
+}
+
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
+  logNonBrowser(request, path);
   if (path === "/robots.txt") {
     return new NextResponse(robotsTxt(request.headers.get("host") || ""), {
       headers: { ...SECURITY_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
