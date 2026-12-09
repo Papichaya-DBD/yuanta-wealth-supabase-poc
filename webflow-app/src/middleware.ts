@@ -132,7 +132,12 @@ const NOT_FOUND_HTML = `<!doctype html><html lang="th"><head><meta charset="utf-
 function logNonBrowser(request: NextRequest, path: string) {
   const h = request.headers;
   if (h.get("sec-fetch-dest") || h.get(RENDER_HEADER) || STATIC_PATH.test(path)) return;
-  const ip = h.get("cf-connecting-ip") || h.get("x-real-ip") || "-";
+  // Webflow doesn't pass cf-connecting-ip; log whichever client-IP headers it sends.
+  const ip =
+    [...h.entries()]
+      .filter(([k]) => /(^|-)ip$|forwarded-for|client-ip|^cf-ipcountry$/.test(k))
+      .map(([k, v]) => `${k}:${v.slice(0, 60)}`)
+      .join(",") || "-";
   const ua = (h.get("user-agent") || "-").slice(0, 160);
   console.log(`[nb] ${request.method} ${path}${request.nextUrl.search.slice(0, 80)} ip=${ip} ua=${ua} accept=${(h.get("accept") || "-").slice(0, 40)}`);
 }
