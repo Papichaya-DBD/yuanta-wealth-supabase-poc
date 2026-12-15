@@ -1,0 +1,10 @@
+-- Applied 2026-12-15 on project kqgdvpqygepvaifzrxki.
+-- mutual_fund_articles casts week_slug to a date (article_date), so a yearly
+-- monthly_buy_list row with week_slug '2027-yearly' would make the whole view
+-- (and mutual_fund_latest_article) error for every team that reads it. Such rows
+-- are now skipped; output for existing rows is unchanged (md5 checked before/after).
+-- Only change vs sql/backup_mutual_fund_articles_2026-12-15.sql: in the monthly
+-- branch of buy_lists, after "FROM monthly_buy_list":
+--          WHERE monthly_buy_list.week_slug ~ '^\d{4}-\d{2}-\d{2}$'::text
+-- Applied with a DO block that edits pg_get_viewdef() and re-runs
+-- CREATE OR REPLACE VIEW ... WITH (security_invoker = true).
