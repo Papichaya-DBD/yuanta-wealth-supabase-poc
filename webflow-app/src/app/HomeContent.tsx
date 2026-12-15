@@ -17,6 +17,7 @@
 // rendering avoids that entirely.
 
 import { useEffect, useState } from "react";
+import { isYearly, periodKey, thaiYearLabel, YEARLY_CHIP_COLOR } from "./_components/period";
 import { assetTypeLabel, SPECIAL_INSIGHT_THUMB } from "./wealth-editions/asset-types";
 
 const SUPABASE_URL = "https://kqgdvpqygepvaifzrxki.supabase.co";
@@ -178,7 +179,10 @@ function buildHomeWeekHtml(articles: Article[], isMonthly: boolean): string {
   const headerHtml =
     '<div class="home-week-header">' +
     '<div class="home-week-section-left">' +
-    (isMonthly
+    (isYearly(articles[0]?.values)
+      ? '<span class="home-week-chip home-week-chip-yearly">Yearly</span>' +
+        `<span class="home-week-label">${thaiYearLabel(articles[0].values.week_slug || articles[0].values.week_start_date)}</span>`
+      : isMonthly
       ? '<span class="home-week-chip home-week-chip-monthly">Monthly</span>' +
         `<span class="home-week-label">${thaiMonthLabel(articles)}</span>`
       : '<span class="home-week-chip">Weekly</span>' + `<span class="home-week-label">${thaiDateRange(articles)}</span>`) +
@@ -277,6 +281,7 @@ const CSS = `
       white-space: nowrap;
     }
     .home-week-chip-monthly { background: #0C244A; }
+    .home-week-chip-yearly { background: ${YEARLY_CHIP_COLOR}; }
     .home-week-label {
       font-family: 'Noto Sans Thai', sans-serif;
       font-size: 20px;
@@ -668,9 +673,12 @@ export default function HomePage() {
           if (!issueMap[key]) issueMap[key] = { slug, monthly, articles: [] };
           issueMap[key].articles.push(a);
         });
-        // Newest period first; on the same date the monthly issue wins
+        // Newest period first (by start date: "2027-yearly" isn't a date); on the
+        // same date the monthly issue wins, then a month over a yearly issue
+        const key = (i: { slug: string; articles: Article[] }) => periodKey({ week_slug: i.slug, ...i.articles[0].values });
+        const yr = (i: { slug: string; articles: Article[] }) => Number(isYearly({ week_slug: i.slug, ...i.articles[0].values }));
         const issues = Object.values(issueMap).sort(
-          (x, y) => y.slug.localeCompare(x.slug) || Number(y.monthly) - Number(x.monthly)
+          (x, y) => key(y).localeCompare(key(x)) || Number(y.monthly) - Number(x.monthly) || yr(x) - yr(y)
         );
         if (issues.length) setHomeWeekHtml(buildHomeWeekHtml(issues[0].articles, issues[0].monthly));
         setHomeLoaded(true);

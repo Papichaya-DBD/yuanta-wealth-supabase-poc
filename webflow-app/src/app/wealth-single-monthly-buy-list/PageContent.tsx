@@ -9,6 +9,7 @@
 // related-articles section. Data source: Supabase, same publishable/anon
 // read-only key used by every other PoC page.
 
+import { isYearlySlug, thaiYearLabel } from "@/app/_components/period";
 import { useEffect, useRef, useState } from "react";
 import { goToInsights, loadRows, LoadErrorNotice } from "@/app/_components/article-load";
 import AiDisclaimer from "@/app/_components/AiDisclaimer";
@@ -264,7 +265,7 @@ function copyLink() {
   navigator.clipboard.writeText(location.href).then(() => alert("คัดลอกลิงก์แล้ว"));
 }
 function shareByEmail() {
-  location.href = "mailto:?subject=Monthly Buy List — Yuanta Wealth&body=" + encodeURIComponent(location.href);
+  location.href = "mailto:?subject=" + (isYearlySlug(location.pathname.split("/").pop()) ? "Yearly" : "Monthly") + " Buy List — Yuanta Wealth&body=" + encodeURIComponent(location.href);
 }
 
 const CSS = `
@@ -412,7 +413,7 @@ const CSS = `
   .bottom-share-row { display: flex; align-items: center; gap: 8px; padding: 20px 0 32px; }
   .related-section { background: #F9F7F4; width: 100vw; position: relative; left: 50%; right: 50%; margin-left: -50vw; margin-right: -50vw; padding: 32px 0 48px; }
   .related-week-header-row { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid rgba(0,0,0,.08); }
-  .related-week-chip { font-family: 'Cormorant Garamond', serif; font-size: 13px; font-weight: 600; background: #3D506E; color: #fff; padding: 3px 10px; flex-shrink: 0; } .related-week-chip-monthly { background: #0C244A; }
+  .related-week-chip { font-family: 'Cormorant Garamond', serif; font-size: 13px; font-weight: 600; background: #3D506E; color: #fff; padding: 3px 10px; flex-shrink: 0; } .related-week-chip-monthly { background: #0C244A; } .related-week-chip-yearly { background: #9A7B4F; }
   .related-week-label { font-family: 'Noto Sans Thai', sans-serif; font-size: 20px; font-weight: 700; color: #0c244a; }
   .weekly-related-wrapper { position: relative; padding: 14px 44px; overflow: hidden; }
   .weekly-related-swiper { position: relative; overflow: clip; overflow-clip-margin: 10px; }
@@ -539,6 +540,7 @@ export default function SingleMonthlyBuyListPage() {
   const [experts, setExperts] = useState<string | null>(null);
   const [relatedHtml, setRelatedHtml] = useState<string | null>(null);
   const [relatedMonthLabel, setRelatedMonthLabel] = useState("");
+  const buyListTitle = isYearlySlug((Object.values(models)[0] as Record<string, any> | undefined)?.week_slug) ? "Yearly Buy List" : "Monthly Buy List";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerData, setDrawerData] = useState<Record<string, any> | null>(null);
   const fundCacheRef = useRef<Record<string, any>>({});
@@ -610,7 +612,7 @@ export default function SingleMonthlyBuyListPage() {
     }
 
     // Unknown or missing week -> Insights, like production
-    if (week && /^\d{4}-\d{2}-\d{2}$/.test(week)) start(week);
+    if (week && (/^\d{4}-\d{2}-\d{2}$/.test(week) || isYearlySlug(week))) start(week);
     else goToInsights();
   }, []);
 
@@ -659,7 +661,7 @@ export default function SingleMonthlyBuyListPage() {
       if (!cards.length) return;
       const y = parseInt(monthSlug.slice(0, 4), 10) + 543;
       const m = parseInt(monthSlug.slice(5, 7), 10);
-      setRelatedMonthLabel(THAI_MONTHS_FULL[m] + " " + y);
+      setRelatedMonthLabel(isYearlySlug(monthSlug) ? thaiYearLabel(monthSlug) : THAI_MONTHS_FULL[m] + " " + y);
       setRelatedHtml(cards.join(""));
     });
   }, [models]);
@@ -750,7 +752,7 @@ export default function SingleMonthlyBuyListPage() {
                 <li className="sep">/</li>
                 <li><a href="/wealth-insights">Insights</a></li>
                 <li className="sep">/</li>
-                <li className="active">Monthly Buy List</li>
+                <li className="active">{buyListTitle}</li>
               </ol>
             </div>
           </div>
@@ -761,7 +763,7 @@ export default function SingleMonthlyBuyListPage() {
             <div className="row g-5">
               <div className="col-12 col-lg-9 mx-auto">
                 <span className="article-category-tag">Buy list</span>
-                <h1 className="article-title">Monthly Buy List</h1>
+                <h1 className="article-title">{buyListTitle}</h1>
                 <p className="article-subtitle">ปรับพอร์ตล่าสุด</p>
                 <div className="article-meta-row">
                   <p className="article-date"></p>
@@ -876,7 +878,7 @@ export default function SingleMonthlyBuyListPage() {
                     <div className="container">
                       <div className="col-12 col-lg-9 mx-auto">
                         <div className="related-week-header-row">
-                          <span className="related-week-chip related-week-chip-monthly">Monthly</span>
+                          <span className={"related-week-chip " + (relatedMonthLabel.startsWith("ปี ") ? "related-week-chip-yearly" : "related-week-chip-monthly")}>{relatedMonthLabel.startsWith("ปี ") ? "Yearly" : "Monthly"}</span>
                           <span className="related-week-label">{relatedMonthLabel}</span>
                         </div>
                         <div className="weekly-related-wrapper">

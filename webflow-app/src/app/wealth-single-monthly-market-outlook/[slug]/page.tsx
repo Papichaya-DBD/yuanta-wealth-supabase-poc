@@ -7,6 +7,7 @@
 // sections use React state + effects (not a raw injected script) to avoid the hydration-mismatch
 // bug hit while porting the home page. No week-modal on this page (source has none).
 
+import { isYearlySlug, thaiYearLabel } from "@/app/_components/period";
 import { useEffect, useRef, useState } from "react";
 import AiDisclaimer from "@/app/_components/AiDisclaimer";
 import { goToInsights, loadRows } from "@/app/_components/article-load";
@@ -181,7 +182,7 @@ const CSS = `
   .related-title { font-family: 'Noto Sans Thai', sans-serif; font-size: 18px; font-weight: 700; color: #0c244a; margin: 0; }
   .related-week-header { display: none; align-items: center; gap: 10px; margin-bottom: 16px; }
   .related-week-header-row { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid rgba(0,0,0,.08); }
-  .related-week-chip { font-family: 'Cormorant Garamond', serif; font-size: 13px; font-weight: 600; background: #3D506E; color: #fff; padding: 3px 10px; flex-shrink: 0; } .related-week-chip-monthly { background: #0C244A; }
+  .related-week-chip { font-family: 'Cormorant Garamond', serif; font-size: 13px; font-weight: 600; background: #3D506E; color: #fff; padding: 3px 10px; flex-shrink: 0; } .related-week-chip-monthly { background: #0C244A; } .related-week-chip-yearly { background: #9A7B4F; }
   .related-week-label { font-family: 'Noto Sans Thai', sans-serif; font-size: 20px; font-weight: 700; color: #0c244a; }
   @media (max-width: 767px) { .related-week-header { display: flex; } .related-grid { display: none !important; } }
   .insight-card { background: #fff; display: flex; flex-direction: column; height: 100%; cursor: pointer; transition: box-shadow .2s, transform .18s; box-shadow: 0 0 1px rgba(102,102,102,.14), 0 2px 6px rgba(102,102,102,.08); }
@@ -314,7 +315,7 @@ export default function SingleMonthlyMarketOutlookPage() {
       if (segs.length > 1) week = decodeURIComponent(segs[segs.length - 1]);
     }
     const filter = week ? "&week_slug=eq." + encodeURIComponent(week) : "";
-    loadRows("monthly_market_outlook", "select=*&order=week_slug.desc&limit=1" + filter).then((rows) => {
+    loadRows("monthly_market_outlook", "select=*&order=week_start_date.desc,week_slug.asc&limit=1" + filter).then((rows) => {
       if (rows === null) { setNotFound(true); return; }
       if (!rows.length) { goToInsights(); return; }
       setRow(rows[0]);
@@ -366,7 +367,7 @@ export default function SingleMonthlyMarketOutlookPage() {
 
       const y = parseInt(weekSlug.slice(0, 4), 10) + 543;
       const m = parseInt(weekSlug.slice(5, 7), 10);
-      setRelatedLabel(THAI_MONTHS_FULL[m] + " " + y);
+      setRelatedLabel(isYearlySlug(weekSlug) ? thaiYearLabel(weekSlug) : THAI_MONTHS_FULL[m] + " " + y);
       setRelatedHtml(slides.join(""));
     });
   }, [row]);
@@ -508,7 +509,7 @@ export default function SingleMonthlyMarketOutlookPage() {
                     <div className="container">
                       <div className="col-12 col-lg-9 mx-auto">
                         <div className="related-week-header-row">
-                          <span className="related-week-chip related-week-chip-monthly">Monthly</span>
+                          <span className={"related-week-chip " + (relatedLabel.startsWith("ปี ") ? "related-week-chip-yearly" : "related-week-chip-monthly")}>{relatedLabel.startsWith("ปี ") ? "Yearly" : "Monthly"}</span>
                           <span className="related-week-label">{relatedLabel}</span>
                         </div>
                         <div className="weekly-related-wrapper">

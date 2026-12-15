@@ -6,6 +6,7 @@
 // (defaults to newest). Data source: Supabase, same publishable/anon
 // read-only key used by every other PoC page.
 
+import { isYearlySlug, thaiYearLabel } from "@/app/_components/period";
 import { useEffect, useRef, useState } from "react";
 import AiDisclaimer from "@/app/_components/AiDisclaimer";
 import { goToInsights, loadRows } from "@/app/_components/article-load";
@@ -295,7 +296,7 @@ const CSS = `
   .expert-credentials { font-family: 'Noto Sans Thai', sans-serif; font-size: 12px; color: #3d506e; font-weight: 600; margin-bottom: 0; }
   .related-section { background: #F9F7F4; width: 100vw; position: relative; left: 50%; right: 50%; margin-left: -50vw; margin-right: -50vw; padding: 32px 0 48px; }
   .related-week-header-row { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid rgba(0,0,0,.08); }
-  .related-week-chip { font-family: 'Cormorant Garamond', serif; font-size: 13px; font-weight: 600; background: #3D506E; color: #fff; padding: 3px 10px; flex-shrink: 0; } .related-week-chip-monthly { background: #0C244A; }
+  .related-week-chip { font-family: 'Cormorant Garamond', serif; font-size: 13px; font-weight: 600; background: #3D506E; color: #fff; padding: 3px 10px; flex-shrink: 0; } .related-week-chip-monthly { background: #0C244A; } .related-week-chip-yearly { background: #9A7B4F; }
   .related-week-label { font-family: 'Noto Sans Thai', sans-serif; font-size: 20px; font-weight: 700; color: #0c244a; }
   .weekly-related-wrapper { position: relative; padding: 14px 44px; overflow: hidden; }
   .weekly-related-swiper { position: relative; overflow: clip; overflow-clip-margin: 10px; }
@@ -398,7 +399,7 @@ export default function SingleMonthlyMarketCalendarPage() {
       if (segs.length > 1) week = decodeURIComponent(segs[segs.length - 1]);
     }
     const filter = week ? "&week_slug=eq." + encodeURIComponent(week) : "";
-    loadRows("monthly_market_calendar", "select=*&order=week_slug.desc&limit=1" + filter).then((rows) => {
+    loadRows("monthly_market_calendar", "select=*&order=week_start_date.desc,week_slug.asc&limit=1" + filter).then((rows) => {
       if (rows === null) { setNotFound(true); return; }
       if (!rows.length) { goToInsights(); return; }
       setRow(rows[0]);
@@ -442,7 +443,7 @@ export default function SingleMonthlyMarketCalendarPage() {
       if (!cards.length) return;
       const y = parseInt(row.week_slug.slice(0, 4), 10) + 543;
       const m = parseInt(row.week_slug.slice(5, 7), 10);
-      setRelatedLabel(THAI_MONTHS_FULL[m] + " " + y);
+      setRelatedLabel(isYearlySlug(row.week_slug) ? thaiYearLabel(row.week_slug) : THAI_MONTHS_FULL[m] + " " + y);
       setRelatedHtml(cards.join(""));
     });
   }, [row]);
@@ -736,7 +737,7 @@ export default function SingleMonthlyMarketCalendarPage() {
                     <div className="container">
                       <div className="col-12 col-lg-9 mx-auto">
                         <div className="related-week-header-row">
-                          <span className="related-week-chip related-week-chip-monthly">Monthly</span>
+                          <span className={"related-week-chip " + (relatedLabel.startsWith("ปี ") ? "related-week-chip-yearly" : "related-week-chip-monthly")}>{relatedLabel.startsWith("ปี ") ? "Yearly" : "Monthly"}</span>
                           <span className="related-week-label">{relatedLabel}</span>
                         </div>
                         <div className="weekly-related-wrapper">

@@ -3,6 +3,7 @@
 // PoC: port of yuanta-wealth-supabase-poc/monthly-pdf.html onto Webflow Cloud.
 // Same pattern as wealth-weekly-report — see that page's header comment.
 
+import { isYearlySlug, thaiYearLabel } from "@/app/_components/period";
 import { useEffect, useState } from "react";
 
 const SUPABASE_URL = "https://kqgdvpqygepvaifzrxki.supabase.co";
@@ -71,7 +72,7 @@ export default function MonthlyReportPage() {
         return;
       }
       const row = rows[0];
-      setTitle("บทวิเคราะห์ประจำเดือน " + row.week_slug);
+      setTitle(isYearlySlug(row.week_slug) ? "บทวิเคราะห์ประจำ" + thaiYearLabel(row.week_slug) : "บทวิเคราะห์ประจำเดือน " + row.week_slug);
       const pdfUrl = row.pdf_url && row.pdf_url.url;
       if (!pdfUrl) {
         setView("error");
@@ -103,7 +104,7 @@ export default function MonthlyReportPage() {
         <div className="popup-card" id="loadCard">
           <img className="popup-logo" src="/images/theme/Logo-1.png" alt="Yuanta Wealth" />
           <div className="popup-spinner"></div>
-          <p className="popup-label">Monthly Report</p>
+          <p className="popup-label">{title.startsWith("บทวิเคราะห์ประจำปี") ? "Yearly Report" : "Monthly Report"}</p>
           <p className="popup-title" id="loadTitle">{title}</p>
           <p className="popup-sub">กำลังเปิดเอกสาร…</p>
         </div>

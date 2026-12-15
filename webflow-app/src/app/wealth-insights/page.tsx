@@ -12,6 +12,7 @@
 // mutating a JSX-managed container are unsafe here).
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isYearly, periodKey, thaiYearLabel, YEARLY_CHIP_COLOR } from "../_components/period";
 
 const SUPABASE_URL = "https://kqgdvpqygepvaifzrxki.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_6khmxt87r-YGlSxyF9d9XA_G0NNDTbp"; // publishable key, safe client-side, RLS = read-only
@@ -157,7 +158,7 @@ function articleUrl(a: Article) {
 }
 
 // ── Week grouping ────────────────────────────────────────────────────────
-type WeekGroup = { slug: string; isMonthly: boolean; chip: string; label: string; articles: Article[] };
+type WeekGroup = { slug: string; isMonthly: boolean; isYearly: boolean; chip: string; label: string; articles: Article[] };
 
 function buildWeekGroups(articles: Article[]): WeekGroup[] {
   const weekMap: Record<string, Article[]> = {};
@@ -168,15 +169,20 @@ function buildWeekGroups(articles: Article[]): WeekGroup[] {
       weekMap[slug].push(a);
     }
   });
-  const slugs = Object.keys(weekMap).sort().reverse();
+  // Newest period first by start date (a yearly slug like "2027-yearly" would
+  // otherwise sort above every 2027 issue).
+  const key = (slug: string) => periodKey({ week_slug: slug, ...weekMap[slug][0].values });
+  const slugs = Object.keys(weekMap).sort((a, b) => key(b).localeCompare(key(a)) || b.localeCompare(a));
   return slugs.map((slug) => {
     const arts = weekMap[slug];
-    const isMonthly = /^\d{4}-\d{2}-01$/.test(slug);
+    const yearly = isYearly({ week_slug: slug, ...arts[0].values });
+    const isMonthly = !yearly && /^\d{4}-\d{2}-01$/.test(slug);
     return {
       slug,
       isMonthly,
-      chip: isMonthly ? "Monthly" : "Weekly",
-      label: isMonthly ? thaiMonthLabel(arts) : thaiDateRange(arts),
+      isYearly: yearly,
+      chip: yearly ? "Yearly" : isMonthly ? "Monthly" : "Weekly",
+      label: yearly ? thaiYearLabel(slug) : isMonthly ? thaiMonthLabel(arts) : thaiDateRange(arts),
       articles: arts,
     };
   });
@@ -212,7 +218,7 @@ function WeekSectionHeader({ w, onSeeAll }: { w: WeekGroup; onSeeAll?: () => voi
   return (
     <div className="week-section-header">
       <div className="week-section-left">
-        <span className={`week-chip${w.isMonthly ? " week-chip-monthly" : ""}`}>{w.chip}</span>
+        <span className={`week-chip${w.isYearly ? " week-chip-yearly" : w.isMonthly ? " week-chip-monthly" : ""}`}>{w.chip}</span>
         <span className="week-label">{w.label}</span>
       </div>
       {onSeeAll && (
@@ -405,7 +411,7 @@ function FilterGrid({ groups }: { groups: WeekGroup[] }) {
         <div className="week-section" key={w.slug}>
           <div className="week-section-header">
             <div className="week-section-left">
-              <span className={`week-chip${w.isMonthly ? " week-chip-monthly" : ""}`}>{w.chip}</span>
+              <span className={`week-chip${w.isYearly ? " week-chip-yearly" : w.isMonthly ? " week-chip-monthly" : ""}`}>{w.chip}</span>
               <span className="week-label">{w.label}</span>
             </div>
           </div>
@@ -849,6 +855,9 @@ const CSS = `
     }
     .week-chip-monthly {
       background: #0C244A;
+    }
+    .week-chip-yearly {
+      background: ${YEARLY_CHIP_COLOR};
     }
     .week-label {
       font-family: 'Noto Sans Thai', sans-serif;
