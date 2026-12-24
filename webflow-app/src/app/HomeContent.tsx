@@ -587,7 +587,49 @@ const CSS = `
       .home-week-carousel-track .col-card { flex: 0 0 100%; }
       .home-carousel-nav { width: 30px; height: 30px; }
     }
+
+    /* ── Yearly Outlook card (Figma "Insights Card", above Insights) ── */
+    .yearly-outlook-section { background: var(--color-white); padding: 40px 0 0; }
+    .yearly-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 116px;
+      padding: 20px 80px;
+      border-radius: 4px;
+      overflow: hidden;
+      text-decoration: none;
+      background: linear-gradient(180deg, #f9f7f4 0%, #fff 37.019%, #f6f3ef 100%);
+      box-shadow: 0 0 2px 0 #66666629, 0 4px 8px 0 #6666661f;
+      transition: transform .2s ease, box-shadow .2s ease;
+    }
+    .yearly-card:hover { transform: translateY(-2px); box-shadow: 0 0 2px 0 #66666629, 0 8px 18px 0 #66666629; }
+    .yearly-card-decor { position: absolute; top: 0; right: 0; height: 100%; width: auto; pointer-events: none; }
+    .yearly-card-text { position: relative; flex: 1; min-width: 0; }
+    .yearly-card-title { margin: 0; font-family: 'Marcellus', 'Cormorant Garamond', serif; font-weight: 400; font-size: 32px; line-height: 1.5; color: #0c244a; }
+    .yearly-card-sub { margin: 0; font-family: 'Noto Sans Thai', sans-serif; font-weight: 700; font-size: 18px; line-height: 28px; color: #3d506e; }
+    .yearly-card-nowrap { white-space: nowrap; }
+    .yearly-card-arrow { position: relative; flex: none; width: 32px; height: 32px; transition: transform .2s ease; }
+    .yearly-card:hover .yearly-card-arrow { transform: translateX(4px); }
+    @media (max-width: 991px) {
+      .yearly-card { padding: 20px 32px; }
+      .yearly-card-decor { right: -90px; }
+    }
+    @media (max-width: 767px) {
+      .yearly-outlook-section { padding-top: 24px; }
+      .yearly-card { min-height: 96px; padding: 16px 20px; }
+      .yearly-card-decor { right: -150px; opacity: .75; }
+      .yearly-card-title { font-size: 24px; line-height: 1.3; }
+      .yearly-card-sub { font-size: 15px; line-height: 22px; }
+      .yearly-card-arrow { width: 24px; height: 24px; }
+    }
 `;
+
+// Home "Yearly Outlook" card: opens this PDF in a new tab (file given by the
+// user 2026-12-24; change the link here for the next year's outlook).
+const YEARLY_OUTLOOK_PDF =
+  "https://kqgdvpqygepvaifzrxki.supabase.co/storage/v1/object/public/wealth-assets/monthly-reports/2027-yearly/20261214%20Yuanta%20Yearly%20Asset%20Allocation%20%282027%29-290e6c0e0975d3377a6cef98af843931cd7477fc6ceb82e1eb8ee750462e092b.pdf";
 
 export default function HomePage() {
   const [homeWeekHtml, setHomeWeekHtml] = useState<string | null>(null);
@@ -852,6 +894,31 @@ export default function HomePage() {
       <div className="hero-pagination-wrap">
         <div className="swiper-pagination hero-pagination"></div>
       </div>
+
+      {/* YEARLY OUTLOOK (PDF) */}
+      <section className="yearly-outlook-section">
+        <div className="container">
+          <a
+            href={YEARLY_OUTLOOK_PDF}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="yearly-card"
+            aria-label="Yearly Outlook – มุมมองการลงทุนจาก Yuanta CIO ประจำปี 2027 (เปิดไฟล์ PDF ในแท็บใหม่)"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="yearly-card-decor" src="/images/yearly-outlook/decor.png" alt="" width={389} height={116} />
+            <div className="yearly-card-text">
+              <p className="yearly-card-title">Yearly Outlook</p>
+              <p className="yearly-card-sub">
+                มุมมองการลงทุนจาก Yuanta CIO <span className="yearly-card-nowrap">ประจำปี 2027</span>
+              </p>
+            </div>
+            <svg className="yearly-card-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M27.53 16.53L18.53 25.53C18.3878 25.6625 18.1998 25.7346 18.0055 25.7312C17.8112 25.7277 17.6258 25.649 17.4884 25.5116C17.351 25.3742 17.2723 25.1888 17.2688 24.9945C17.2654 24.8002 17.3375 24.6122 17.47 24.47L25.1887 16.75H5C4.80109 16.75 4.61032 16.671 4.46967 16.5303C4.32902 16.3897 4.25 16.1989 4.25 16C4.25 15.8011 4.32902 15.6103 4.46967 15.4697C4.61032 15.329 4.80109 15.25 5 15.25H25.1887L17.47 7.53C17.3375 7.38783 17.2654 7.19978 17.2688 7.00548C17.2723 6.81118 17.351 6.62579 17.4884 6.48838C17.6258 6.35097 17.8112 6.27225 18.0055 6.26883C18.1998 6.2654 18.3878 6.33752 18.53 6.47L27.53 15.47C27.6705 15.6106 27.7493 15.8012 27.7493 16C27.7493 16.1988 27.6705 16.3894 27.53 16.53Z" fill="#A2603C" />
+            </svg>
+          </a>
+        </div>
+      </section>
 
       {/* INSIGHTS (Dynamic Weekly) */}
       <section className="insights-section">
