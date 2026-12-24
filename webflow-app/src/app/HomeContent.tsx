@@ -620,9 +620,9 @@ const CSS = `
     @media (max-width: 767px) {
       .yearly-outlook-section { padding-top: 24px; }
       .yearly-card { min-height: 96px; padding: 16px 20px; }
-      .yearly-card-decor { right: -150px; opacity: .75; }
+      .yearly-card-decor { right: 0; }
       .yearly-card-title { font-size: 24px; line-height: 1.3; }
-      .yearly-card-sub { font-size: 16px; line-height: 24px; }
+      .yearly-card-sub { font-size: 14px; line-height: 20px; }
       .yearly-card-arrow { width: 24px; height: 24px; }
     }
 `;
@@ -907,7 +907,10 @@ export default function HomePage() {
             aria-label="Yearly Outlook – มุมมองการลงทุนจาก Yuanta CIO ประจำปี 2027 (เปิดไฟล์ PDF ในแท็บใหม่)"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="yearly-card-decor" src="/images/yearly-outlook/decor.png" alt="" width={389} height={116} />
+            <picture>
+              <source media="(max-width: 767px)" srcSet="/images/yearly-outlook/decor-mobile.png" width={323} height={125} />
+              <img className="yearly-card-decor" src="/images/yearly-outlook/decor.png" alt="" width={389} height={116} />
+            </picture>
             <div className="yearly-card-text">
               <p className="yearly-card-title">Yearly Outlook</p>
               <p className="yearly-card-sub">
