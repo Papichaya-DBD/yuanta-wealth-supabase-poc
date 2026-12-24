@@ -608,20 +608,21 @@ const CSS = `
     .yearly-card-decor { position: absolute; top: 0; right: 0; height: 100%; width: auto; pointer-events: none; }
     .yearly-card-text { position: relative; flex: 1; min-width: 0; }
     .yearly-card-title { margin: 0; font-family: 'Marcellus', 'Cormorant Garamond', serif; font-weight: 400; font-size: 32px; line-height: 1.5; color: #0c244a; }
-    .yearly-card-sub { margin: 0; font-family: 'Noto Sans Thai', sans-serif; font-weight: 700; font-size: 18px; line-height: 28px; color: #3d506e; }
+    .yearly-card-sub { margin: 0; font-family: 'Noto Sans Thai', sans-serif; font-weight: 400; font-size: 18px; line-height: 28px; color: #3d506e; }
     .yearly-card-nowrap { white-space: nowrap; }
     .yearly-card-arrow { position: relative; flex: none; width: 32px; height: 32px; transition: transform .2s ease; }
     .yearly-card:hover .yearly-card-arrow { transform: translateX(4px); }
     @media (max-width: 991px) {
       .yearly-card { padding: 20px 32px; }
       .yearly-card-decor { right: -90px; }
+      .yearly-card-title { font-size: 28px; } /* not bigger than the 28px "Insights" heading here */
     }
     @media (max-width: 767px) {
       .yearly-outlook-section { padding-top: 24px; }
       .yearly-card { min-height: 96px; padding: 16px 20px; }
       .yearly-card-decor { right: -150px; opacity: .75; }
       .yearly-card-title { font-size: 24px; line-height: 1.3; }
-      .yearly-card-sub { font-size: 15px; line-height: 22px; }
+      .yearly-card-sub { font-size: 16px; line-height: 24px; }
       .yearly-card-arrow { width: 24px; height: 24px; }
     }
 `;
